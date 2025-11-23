@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Architecture Diagram (Fixed)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://unpkg.com/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fc;
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* 토글 버튼 (모바일에서만 표시) */
+        .toggle-info {
+            display: none;
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 1001;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 왼쪽 설명 패널 */
+        .info-panel {
+            width: 350px;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            overflow-y: auto;
+            padding: 24px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+
+        .info-panel.hidden {
+            transform: translateX(-100%);
+        }
+
+        .info-panel h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+        }
+
+        .info-panel .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 24px;
+        }
+
+        .section {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            backdrop-filter: blur(10px);
+        }
+
+        .section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section p {
+            font-size: 13px;
+            line-height: 1.6;
+            margin: 0;
+            opacity: 0.95;
+        }
+
+        .section ul {
+            font-size: 13px;
+            line-height: 1.6;
+            margin: 8px 0 0 0;
+            padding-left: 20px;
+            opacity: 0.95;
+        }
+
+        .section ul li {
+            margin-bottom: 4px;
+        }
+
+        /* 컨트롤 패널 */
+        .controls {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            backdrop-filter: blur(5px);
+        }
+
+        .btn {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: all 0.2s;
+        }
+        .btn:hover { background: #f8fafc; transform: scale(1.05); }
+        .btn:active { background: #f1f5f9; }
+
+        /* 다이어그램 컨테이너 */
+        .diagram-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background-color: #f8f9fc;
+        }
+
+        #scene-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            cursor: grab;
+            touch-action: none;
+        }
+        #scene-container:active { cursor: grabbing; }
+
+        /* Mermaid SVG wrapper - 틀 안에서만 작동하도록 제한 */
+        .mermaid {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* SVG 자체 스타일 */
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* 스타일링 */
+        .mermaid .cluster rect { fill: #fff; stroke: #cbd5e1; stroke-width: 1.5px; rx: 12px; ry: 12px; }
+        .mermaid .node rect { rx: 6px; ry: 6px; }
+        .mermaid g.node.service rect { fill: #eff6ff; stroke: #3b82f6; stroke-width: 2px; }
+        .mermaid g.node.worker rect { fill: #f0fdf4; stroke: #22c55e; stroke-width: 2px; }
+        .mermaid g.node.topic rect { fill: #fff7ed; stroke: #f97316; stroke-width: 2px; rx: 20px; ry: 20px; }
+        .mermaid g.node.storage rect { fill: #f8fafc; stroke: #64748b; stroke-width: 2px; }
+        .mermaid .edgePath .path { stroke: #94a3b8; stroke-width: 1.5px; }
+
+        /* 스크롤바 스타일 */
+        .info-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .info-panel::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+        }
+        .info-panel::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+        }
+
+        /* 태블릿 반응형 (768px 이하) */
+        @media (max-width: 768px) {
+            .toggle-info {
+                display: flex;
+            }
+
+            .info-panel {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 280px;
+                transform: translateX(-100%);
+            }
+
+            .info-panel.active {
+                transform: translateX(0);
+            }
+
+            .diagram-wrapper {
+                width: 100%;
+            }
+
+            .controls {
+                bottom: 16px;
+                right: 16px;
+                padding: 6px 10px;
+                gap: 8px;
+            }
+
+            .btn {
+                width: 36px;
+                height: 36px;
+                font-size: 18px;
+            }
+        }
+
+        /* 모바일 반응형 (480px 이하) */
+        @media (max-width: 480px) {
+            .info-panel {
+                width: 85vw;
+                max-width: 320px;
+            }
+
+            .info-panel h1 {
+                font-size: 20px;
+            }
+
+            .info-panel .subtitle {
+                font-size: 12px;
+            }
+
+            .section {
+                padding: 12px;
+                margin-bottom: 12px;
+            }
+
+            .section h3 {
+                font-size: 14px;
+            }
+
+            .section p, .section ul {
+                font-size: 12px;
+            }
+
+            .controls {
+                bottom: 12px;
+                right: 12px;
+                padding: 6px 8px;
+                gap: 6px;
+            }
+
+            .btn {
+                width: 32px;
+                height: 32px;
+                font-size: 16px;
+            }
+
+            .toggle-info {
+                top: 12px;
+                left: 12px;
+                width: 44px;
+                height: 44px;
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 모바일 토글 버튼 -->
+    <button class="toggle-info" id="toggle-info">☰</button>
+
+    <div class="container">
+        <!-- 왼쪽 설명 패널 -->
+        <div class="info-panel" id="info-panel">
+            <h1>🏗️ AI API Server</h1>
+            <p class="subtitle">분산 AI 추론 시스템 아키텍처</p>
+
+            <div class="section">
+                <h3>🌐 API Gateway</h3>
+                <p>클라이언트 요청을 받아 Kafka로 전달하는 프록시 레이어입니다.</p>
+                <ul>
+                    <li>REST API, SSE, WebSocket 지원</li>
+                    <li>요청을 Kafka Topic으로 라우팅</li>
+                    <li>JobId 기반 비동기 응답 처리</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>📨 Kafka Event Broker</h3>
+                <p>비동기 메시지 큐 시스템으로 요청/응답을 중개합니다.</p>
+                <ul>
+                    <li><strong>llm.request:</strong> LLM 추론 요청</li>
+                    <li><strong>llm.result:</strong> LLM 추론 결과</li>
+                    <li><strong>rag.indexing:</strong> 문서 인덱싱 요청</li>
+                    <li><strong>rag.indexing-result:</strong> 인덱싱 상태</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>🛡️ Buffer Zone / Orchestrator</h3>
+                <p>Kafka에서 요청을 처리하고 RAG + LLM 파이프라인을 실행합니다.</p>
+                <ul>
+                    <li>Consumer Group으로 수평 확장</li>
+                    <li>RAG 검색 및 프롬프트 생성</li>
+                    <li>LLM Engine 호출 및 결과 반환</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>🧠 LLM Engine Layer</h3>
+                <p>대규모 언어 모델 추론을 제공하는 AI API 서버입니다.</p>
+                <ul>
+                    <li>세션 기반 대화 관리</li>
+                    <li>HTTP API로 추론 요청 처리</li>
+                    <li>다양한 LLM 모델 지원</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>🔍 RAG / Vector Layer</h3>
+                <p>검색 증강 생성을 위한 임베딩 및 벡터 검색 시스템입니다.</p>
+                <ul>
+                    <li><strong>Embedding Server:</strong> 텍스트 벡터화</li>
+                    <li><strong>ChromaDB:</strong> 벡터 유사도 검색</li>
+                    <li>의미론적 문서 검색 지원</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>📂 Raw Data Sources</h3>
+                <p>인덱싱할 원본 데이터 소스입니다.</p>
+                <ul>
+                    <li>파일 시스템 (로컬/마운트)</li>
+                    <li>관계형/NoSQL 데이터베이스</li>
+                    <li>웹 페이지 및 외부 API</li>
+                    <li>이미지 및 오브젝트 스토리지</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>⚙️ Indexing Workers</h3>
+                <p>데이터 소스를 읽어 벡터 DB에 저장하는 ETL 워커입니다.</p>
+                <ul>
+                    <li>다양한 포맷 파싱 (PDF, DOC, HTML 등)</li>
+                    <li>텍스트 추출 및 청크 분할</li>
+                    <li>임베딩 생성 후 ChromaDB 저장</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>🎛️ Management / Admin</h3>
+                <p>시스템 설정 및 파이프라인을 관리하는 UI입니다.</p>
+                <ul>
+                    <li>파이프라인 설정 관리</li>
+                    <li>데이터 소스 등록</li>
+                    <li>라우팅 템플릿 구성</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 오른쪽 다이어그램 -->
+        <div class="diagram-wrapper">
+            <div class="controls">
+                <button class="btn" id="zoom-out" title="축소">－</button>
+                <button class="btn" id="reset" title="전체 보기 (Reset)">⟲</button>
+                <button class="btn" id="zoom-in" title="확대">＋</button>
+            </div>
+
+            <div id="scene-container">
+        <div class="mermaid" id="mermaid-chart">
+flowchart LR
+  classDef topic fill:none,stroke:none;
+  classDef service fill:none,stroke:none;
+  classDef worker fill:none,stroke:none;
+  classDef storage fill:none,stroke:none;
+
+  subgraph CLIENT["Client / External"]
+    C1[Browser / App / CLI]
+  end
+
+  subgraph GATEWAY["API Gateway / Proxy Layer"]
+    GW["API Gateway / HTTP Proxy\n(REST / SSE / WebSocket)"]:::service
+  end
+  C1 -->|"HTTP / SSE / WebSocket"| GW
+
+  subgraph KAFKA["Kafka Cluster (Event Broker)"]
+    REQ[("Topic: llm.request")]:::topic
+    RES[("Topic: llm.result")]:::topic
+    IDX[("Topic: rag.indexing")]:::topic
+    IDXRES[("Topic: rag.indexing-result")]:::topic
+  end
+
+  GW -- "produce\nllm.request" --> REQ
+  RES -- "consume\nby jobId" --> GW
+  GW -.->|"produce\nrag.indexing (옵션)"| IDX
+  IDXRES -.->|"consume\nindex status"| GW
+
+  subgraph BUFFER["🛡️ Buffer Zone / Orchestrator"]
+    direction TB
+    subgraph WORKERS["Buffer Workers (Consumer Group)"]
+      BW1["Buffer Worker #1"]:::worker
+      BW2["Buffer Worker #2"]:::worker
+      BWN["Buffer Worker #N"]:::worker
+    end
+    ORCH["RAG & Prompt Orchestrator\n(내부 라이브러리/모듈)"]:::service
+  end
+
+  REQ -->|"consume\nllm.request"| BW1
+  REQ --> BW2
+  REQ --> BWN
+  BW1 -->|"process job\n(RAG + LLM 호출)"| ORCH
+  BW2 --> ORCH
+  BWN --> ORCH
+  ORCH -- "produce\nllm.result" --> RES
+
+  subgraph LLM["🧠 LLM Engine Layer"]
+    OPC["AI API Server\n(LLM Inference Engine\nHTTP API)"]:::service
+  end
+  ORCH -->|"HTTP\n/session\n/session/{id}/message"| OPC
+
+  subgraph RAG["RAG / Vector Layer"]
+    EMB["Embedding Server\n(text-embeddings-inference)"]:::service
+    CHR["ChromaDB\n(Vector DB)"]:::service
+  end
+  ORCH -->|"HTTP\n/embeddings"| EMB
+  ORCH -->|"HTTP\n/vector search"| CHR
+
+  subgraph DATASRC["Raw Data Sources"]
+    FS[("Folders / Files\n(로컬/마운트 경로)")]:::storage
+    DB[("Relational / NoSQL DB")]:::storage
+    WEB[("Web / External APIs")]:::storage
+    IMG[("Object Storage / Images")]:::storage
+  end
+
+  subgraph INDEXING["Indexing / ETL Workers (옵션)"]
+    IW1["Index Worker #1\n(files, db, web, images)"]:::worker
+  end
+
+  FS -->|"crawl / read\n→ text"| IW1
+  DB --> IW1
+  WEB --> IW1
+  IMG --> IW1
+  IDX -->|"consume\nrag.indexing"| IW1
+  IW1 -.->|"produce\nrag.indexing-result"| IDXRES
+  IW1 -->|"call\nEmbedding Server"| EMB
+  IW1 -->|"upsert vectors\n& metadata"| CHR
+
+  subgraph ADMIN["Management / Admin"]
+    PA["Proxy Admin UI\n(go-proxy-admin)"]:::service
+    CFG[("Config DB\n(pipelines, datasources,\nroute templates)")]:::storage
+  end
+  PA -->|"HTTP API\n관리 UI"| CFG
+  GW -.->|"load pipelines /\nroute config"| CFG
+  ORCH -.->|"참조: pipeline 정의 /\ndatasource 설정"| CFG
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'base',
+            flowchart: {
+                useMaxWidth: false, // 필수: SVG 크기 제한 해제
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+
+        // 렌더링 완료 대기 및 Panzoom 적용
+        const initDiagram = async () => {
+            const container = document.querySelector('.mermaid');
+
+            // Mermaid가 SVG를 생성할 때까지 Polling
+            const checkSvg = () => {
+                const svg = container.querySelector('svg');
+                if (svg) {
+                    setupPanzoom(svg, container);
+                } else {
+                    requestAnimationFrame(checkSvg);
+                }
+            };
+            checkSvg();
+        };
+
+        const setupPanzoom = (svg, container) => {
+            // Panzoom 초기화 - 틀 안에서만 확대/축소 및 이동
+            const panzoom = Panzoom(svg, {
+                maxScale: 10,
+                minScale: 0.1,
+                contain: 'outside', // 틀 안에서만 작동
+                startScale: 1
+            });
+
+            const parent = document.getElementById('scene-container');
+
+            // 3. 휠 줌 (마우스 커서 중심)
+            parent.addEventListener('wheel', panzoom.zoomWithWheel);
+
+            // 4. 화면 맞춤 로직 (BBox 기반 정밀 계산)
+            const fitToScreen = () => {
+                // 실제 그려진 요소들의 크기(BBox)를 가져옴
+                const bbox = svg.getBBox();
+                const parentWidth = parent.clientWidth;
+                const parentHeight = parent.clientHeight;
+
+                // 여백(Padding)
+                const padding = 40;
+                const availableWidth = parentWidth - padding;
+                const availableHeight = parentHeight - padding;
+
+                // 배율 계산
+                const scaleX = availableWidth / bbox.width;
+                const scaleY = availableHeight / bbox.height;
+                const scale = Math.min(scaleX, scaleY); // 가로/세로 중 더 꽉 차는 쪽 기준
+
+                // 중앙 정렬을 위한 오프셋 계산
+                // BBox의 중심점과 화면의 중심점을 맞춤
+                const bboxCenterX = bbox.x + (bbox.width / 2);
+                const bboxCenterY = bbox.y + (bbox.height / 2);
+
+                // SVG를 화면 중앙으로 이동시키기 위한 pan 값
+                // (화면중앙) - (현재배율 * 그림중앙)
+                const panX = (parentWidth / 2) - (bboxCenterX * scale);
+                const panY = (parentHeight / 2) - (bboxCenterY * scale);
+
+                // 적용
+                panzoom.zoom(scale, { animate: true });
+                setTimeout(() => {
+                    panzoom.pan(panX, panY, { animate: true });
+                }, 10);
+            };
+
+            // 버튼 이벤트 연결
+            document.getElementById('zoom-in').addEventListener('click', panzoom.zoomIn);
+            document.getElementById('zoom-out').addEventListener('click', panzoom.zoomOut);
+            document.getElementById('reset').addEventListener('click', fitToScreen);
+
+            // 초기 실행: 화면 맞춤 후 보이기
+            setTimeout(() => {
+                fitToScreen();
+                container.style.opacity = 1;
+            }, 200);
+        };
+
+        window.addEventListener('load', initDiagram);
+
+        // 모바일 토글 기능
+        const toggleBtn = document.getElementById('toggle-info');
+        const infoPanel = document.getElementById('info-panel');
+        
+        toggleBtn.addEventListener('click', () => {
+            infoPanel.classList.toggle('active');
+            toggleBtn.textContent = infoPanel.classList.contains('active') ? '✕' : '☰';
+        });
+
+        // 다이어그램 영역 클릭 시 패널 닫기 (모바일)
+        document.getElementById('scene-container').addEventListener('click', (e) => {
+            if (window.innerWidth <= 768 && infoPanel.classList.contains('active')) {
+                infoPanel.classList.remove('active');
+                toggleBtn.textContent = '☰';
+            }
+        });
+    </script>
+</body>
+</html>
