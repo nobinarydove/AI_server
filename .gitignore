@@ -2,3 +2,19 @@
 .env.production
 .production.env
 .secret
+
+# Nginx config with secrets
+ai-serve.nodove.com
+
+# SSL certificates and keys
+*.pem
+*.key
+*.crt
+*.cert
+*.p12
+*.pfx
+
+# Credentials
+*credentials*
+*secret*
+*password*
